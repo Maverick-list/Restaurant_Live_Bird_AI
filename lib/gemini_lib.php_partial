@@ -1,0 +1,77 @@
+<?php
+// lib/gemini_lib.php (Updating parsing logic only)
+
+    public static function parseRequest($userMessage) {
+        $systemPrompt = "
+        You are an API that converts natural language food orders into JSON.
+        Instructions:
+        1. Extract 'item' (food name).
+        2. Extract 'max_price' (number only). If missing, estimate based on Indonesian street food prices (e.g. 20000).
+        3. Extract 'max_time' (minutes, number only). Default to 30 if missing.
+        
+        INPUT: '{$userMessage}'
+        OUTPUT: JSON Object ONLY. No markdown. No explanations.
+        Example: {\"item\": \"Nasi Goreng\", \"max_price\": 15000, \"max_time\": 30}
+        ";
+
+        $result = self::callApi($systemPrompt);
+        
+        // 1. Try to parse AI result
+        if (isset($result['candidates'][0]['content']['parts'][0]['text'])) {
+             $rawText = $result['candidates'][0]['content']['parts'][0]['text'];
+             if (preg_match('/\{.*\}/s', $rawText, $matches)) {
+                 $jsonStr = $matches[0];
+             } else {
+                 $jsonStr = $rawText;
+             }
+             $json = json_decode($jsonStr, true);
+             if (json_last_error() === JSON_ERROR_NONE) {
+                 return [
+                     'item' => $json['item'] ?? 'Food',
+                     'max_price' => $json['max_price'] ?? 25000,
+                     'max_time' => $json['max_time'] ?? 30
+                 ];
+             }
+        }
+
+        // 2. FALLBACK: Simple Regex (Clone of old logic) if AI Quota Exceeded/Failed
+        // This ensures the demo NEVER breaks even if AI is down.
+        $fallbackData = [
+            'item' => 'Food Request (AI Busy)',
+            'max_price' => 25000,
+            'max_time' => 30
+        ];
+        
+        // Extract Price
+        if (preg_match('/(\d+)(?:[.,]\d+)?\s*(k|rb|ribu|thousand)?/i', $userMessage, $matches)) {
+            $amount = (int)str_replace(['.', ','], '', $matches[1]);
+            if (isset($matches[2])) {
+                 $unit = strtolower($matches[2]);
+                 if (in_array($unit, ['k', 'rb', 'ribu', 'thousand'])) $amount *= 1000;
+            } else { if ($amount < 100) $amount *= 1000; }
+            $fallbackData['max_price'] = $amount;
+        }
+        
+        // Extract Time
+        if (preg_match('/(\d+)\s*(menit|min|mins|minutes)/i', $userMessage, $matches)) {
+            $fallbackData['max_time'] = (int)$matches[1];
+        }
+
+        // Extract Item (Simple removal)
+        $cleanMsg = preg_replace('/(\d+)(?:[.,]\d+)?\s*(k|rb|ribu|thousand)?/i', '', $userMessage);
+        $cleanMsg = preg_replace('/(\d+)\s*(menit|min|mins|minutes)/i', '', $cleanMsg);
+        $words = explode(' ', $cleanMsg);
+        $stopwords = ['i', 'want', 'aku', 'mau', 'pengen', 'order', 'pesan', 'yang', 'di', 'bawah', 'under', 'max', 'maksimal', 'sampai', 'arrive', 'in', 'dalam', 'nih', 'lagi'];
+        $itemWords = [];
+        foreach ($words as $w) {
+            $w = trim(preg_replace('/[^a-zA-Z0-9]/', '', $w));
+            if ($w && !in_array(strtolower($w), $stopwords)) {
+                $itemWords[] = $w;
+            }
+        }
+        if (!empty($itemWords)) {
+            $fallbackData['item'] = implode(' ', $itemWords);
+        }
+
+        return $fallbackData;
+    }

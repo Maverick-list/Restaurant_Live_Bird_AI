@@ -1,0 +1,51 @@
+=== GEMINI API CONNECTION TEST RESULTS ===
+Date: January 28, 2026
+PHP Version: 8.5.2
+
+TEST 1: API Connectivity (ping_gemini.php)
+=========================================
+Status: ✅ CONNECTED
+HTTP Response Code: 429 (Resource Exhausted)
+API Endpoint: https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent
+Result: API is reachable and responding
+
+ISSUE DETECTED: Quota Exceeded
+=============================
+- Free tier daily request limit: EXCEEDED
+- Free tier per-minute request limit: EXCEEDED  
+- Free tier input token limit: EXCEEDED
+- Retry available in: ~24 seconds
+- Documentation: https://ai.google.dev/gemini-api/docs/rate-limits
+
+TEST 2: Library Fallback System (debug_gemini.php)
+===================================================
+Status: ✅ WORKING
+Fallback Mechanism: ACTIVE
+Response: Successfully used fallback system when API quota exceeded
+Result: {
+    "reply": "Splendid! Searching for the finest 'Nasi Padang' for you, My King.",
+    "item": "Nasi Padang",
+    "max_price": 25000,
+    "max_time": 30
+}
+
+SUMMARY
+=======
+✅ Network connectivity: OK
+✅ API endpoint accessible: OK
+✅ Fallback system operational: OK
+❌ API quota available: NO (free tier exhausted)
+
+RECOMMENDATIONS
+================
+1. To fix quota issue:
+   - Add a paid billing account to your Google Cloud project
+   - Wait for quota reset (approximately 24 hours for free tier)
+   - Switch to a different API model with available quota
+
+2. The system has a built-in fallback mechanism (as per code comments):
+   "AntiGravity Smart Fallback System - Buyers are King. The system never dies."
+
+3. Even with quota issues, the application will continue to function using
+   the fallback regex-based extraction system.
+
